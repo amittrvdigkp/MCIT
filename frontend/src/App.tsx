@@ -1,0 +1,42 @@
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { AuthProvider } from './contexts/AuthContext'
+import Layout from './components/Layout'
+import Login from './pages/Login'
+import Dashboard from './pages/Dashboard'
+import Enquiries from './pages/Enquiries'
+import Courses from './pages/Courses'
+import Admissions from './pages/Admissions'
+import Fees from './pages/Fees'
+import Stock from './pages/Stock'
+import Certificates from './pages/Certificates'
+import IDCards from './pages/IDCards'
+import AdminPanel from './pages/AdminPanel'
+import Reports from './pages/Reports'
+import Tasks from './pages/Tasks'
+
+function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/" element={<Layout />}>
+            <Route index element={<Dashboard />} />
+            <Route path="enquiries" element={<Enquiries />} />
+            <Route path="courses" element={<Courses />} />
+            <Route path="admissions" element={<Admissions />} />
+            <Route path="fees" element={<Fees />} />
+            <Route path="stock" element={<Stock />} />
+            <Route path="certificates" element={<Certificates />} />
+            <Route path="idcards" element={<IDCards />} />
+            <Route path="admin" element={<AdminPanel />} />
+            <Route path="reports" element={<Reports />} />
+            <Route path="tasks" element={<Tasks />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  )
+}
+
+export default App

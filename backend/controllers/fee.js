@@ -2,6 +2,7 @@ const { Fee, PaymentSchedule } = require('../models/Fee');
 const Admission = require('../models/Admission');
 const AuditLog = require('../models/AuditLog');
 const QRCode = require('qrcode');
+const PDFDocument = require('pdfkit');
 const path = require('path');
 const fs = require('fs');
 
@@ -294,6 +295,133 @@ const approveConcession = async (req, res) => {
   }
 };
 
+// @desc    Generate fee receipt PDF
+// @route   GET /api/fees/payments/:id/pdf
+// @access  Private
+const generateFeeReceiptPDF = async (req, res) => {
+  try {
+    const fee = await Fee.findById(req.params.id)
+      .populate('admission')
+      .populate('collectedBy', 'name')
+      .populate('branch', 'name address');
+
+    if (!fee) {
+      return res.status(404).json({ success: false, message: 'Fee payment not found' });
+    }
+
+    // Populate admission details
+    const admission = await Admission.findById(fee.admission._id)
+      .populate('student', 'name email phone')
+      .populate('course', 'name');
+
+    const uploadsDir = path.join(__dirname, '../uploads/receipts');
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+    }
+
+    const pdfPath = path.join(uploadsDir, `receipt-${fee.receiptNumber}.pdf`);
+
+    // Create PDF
+    const doc = new PDFDocument({ size: 'A4' });
+    doc.pipe(fs.createWriteStream(pdfPath));
+
+    // Header
+    doc.fontSize(24).font('Helvetica-Bold').text('FEE RECEIPT', { align: 'center' });
+    doc.moveDown();
+
+    // Institute Name
+    doc.fontSize(16).text(fee.branch.name || 'MCIT Institute', { align: 'center' });
+    doc.fontSize(12).text(fee.branch.address?.city || '', { align: 'center' });
+    doc.moveDown(2);
+
+    // Receipt Details
+    doc.fontSize(12).font('Helvetica-Bold').text('Receipt Details:');
+    doc.fontSize(11).font('Helvetica').text(`Receipt No: ${fee.receiptNumber}`);
+    doc.text(`Date: ${new Date(fee.paymentDate).toLocaleDateString()}`);
+    doc.text(`Payment Type: ${fee.paymentType === 'lump_sum' ? 'Lump Sum' : 'Installment'}`);
+    doc.moveDown();
+
+    // Student Details
+    doc.fontSize(12).font('Helvetica-Bold').text('Student Details:');
+    doc.fontSize(11).font('Helvetica').text(`Name: ${admission.student.name}`);
+    doc.text(`Email: ${admission.student.email}`);
+    if (admission.student.phone) {
+      doc.text(`Phone: ${admission.student.phone}`);
+    }
+    doc.text(`Course: ${admission.course.name}`);
+    doc.text(`Enrollment No: ${admission.enrollmentNumber}`);
+    doc.moveDown();
+
+    // Payment Details
+    doc.fontSize(12).font('Helvetica-Bold').text('Payment Details:');
+    doc.fontSize(11).font('Helvetica').text(`Amount Paid: ₹${fee.amount}`);
+    doc.text(`Payment Method: ${fee.paymentMethod}`);
+    if (fee.transactionId) {
+      doc.text(`Transaction ID: ${fee.transactionId}`);
+    }
+    if (fee.dueDate) {
+      doc.text(`Due Date: ${new Date(fee.dueDate).toLocaleDateString()}`);
+    }
+    if (fee.lateFee > 0) {
+      doc.text(`Late Fee: ₹${fee.lateFee}`);
+    }
+    if (fee.penalty > 0) {
+      doc.text(`Penalty: ₹${fee.penalty}`);
+    }
+    if (fee.concession > 0) {
+      doc.text(`Concession: ₹${fee.concession}`);
+      if (fee.concessionReason) {
+        doc.text(`Reason: ${fee.concessionReason}`);
+      }
+    }
+    doc.moveDown();
+
+    // Status
+    doc.fontSize(12).font('Helvetica-Bold').text(`Status: ${fee.status.toUpperCase()}`);
+    doc.moveDown(2);
+
+    // Collected By
+    doc.fontSize(11).text(`Collected By: ${fee.collectedBy.name}`);
+    doc.moveDown(2);
+
+    // Footer
+    doc.fontSize(10).text('This is a computer-generated receipt.', { align: 'center' });
+    doc.text('No signature required.', { align: 'center' });
+    doc.moveDown();
+    doc.text('Thank you for your payment!', { align: 'center' });
+
+    // Generate QR Code
+    const qrData = `RECEIPT:${fee.receiptNumber}|AMOUNT:${fee.amount}|DATE:${new Date(fee.paymentDate).toISOString()}|STU:${admission.student.name}`;
+    const qrCodeDataUrl = await QRCode.toDataURL(qrData);
+
+    // Add QR Code to bottom right
+    doc.image(qrCodeDataUrl, 450, 700, { width: 100, height: 100 });
+    doc.fontSize(8).text('Scan to Verify', 465, 805, { width: 70, align: 'center' });
+
+    doc.end();
+
+    // Log audit
+    await AuditLog.create({
+      user: req.user.id,
+      action: 'generate_fee_receipt_pdf',
+      entity: 'Fee',
+      entityId: fee._id,
+      details: { receiptNumber: fee.receiptNumber },
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent'),
+      branch: req.user.branch
+    });
+
+    res.json({ 
+      success: true, 
+      message: 'Fee receipt PDF generated successfully',
+      pdfPath: `/uploads/receipts/receipt-${fee.receiptNumber}.pdf`
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 module.exports = {
   createFeePayment,
   getFeePayments,
@@ -302,5 +430,6 @@ module.exports = {
   getPaymentSchedules,
   updatePaymentSchedule,
   requestConcession,
-  approveConcession
+  approveConcession,
+  generateFeeReceiptPDF
 };

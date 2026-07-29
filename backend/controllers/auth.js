@@ -16,7 +16,7 @@ const generateToken = (id) => {
 // @access  Public
 const register = async (req, res) => {
   try {
-    const { name, email, password, phone, role, branch } = req.body;
+    const { name, email, password, phone, role, branch, qualification, specialization, experience, joiningDate, salary } = req.body;
 
     // Check if user exists
     const userExists = await User.findOne({ email });
@@ -31,7 +31,12 @@ const register = async (req, res) => {
       password,
       phone,
       role: role || 'student',
-      branch
+      branch,
+      qualification,
+      specialization,
+      experience,
+      joiningDate,
+      salary
     });
 
     // Log audit

@@ -12,33 +12,78 @@ const path = require('path');
 // @access  Private
 const createAdmission = async (req, res) => {
   try {
-    const { student, course, batch, fees, documents, referralBy } = req.body;
+    console.log('Creating admission with body:', req.body);
+    console.log('File uploaded:', req.file);
+
+    // Handle FormData parsing
+    const body = req.body;
+    
+    // Parse nested fields from FormData format
+    const student = body.student;
+    const course = body.course;
+    const batch = body.batch;
+    const admissionDate = body.admissionDate;
+    const status = body.status;
+
+    // Parse nested fee structure
+    const fees = {
+      total: parseInt(body['fees[total]']) || 0,
+      paid: parseInt(body['fees[paid]']) || 0,
+      pending: parseInt(body['fees[pending]']) || 0,
+      discount: parseInt(body['fees[discount]']) || 0,
+      scholarship: parseInt(body['fees[scholarship]']) || 0,
+      feeStructureSnapshot: {
+        type: body['fees[feeStructureSnapshot][type]'] || 'lumpsum',
+        numberOfInstallments: parseInt(body['fees[feeStructureSnapshot][numberOfInstallments]']) || 1
+      }
+    };
 
     // Generate enrollment number
     const enrollmentNumber = `MCIT${Date.now().toString().slice(-8)}`;
 
-    // Create or get student user
+    // Get or create student user
     let studentUser;
-    if (student._id) {
+    if (typeof student === 'string' && student) {
+      // Student is sent as ID string
+      studentUser = await User.findById(student);
+    } else if (student && student._id) {
+      // Student is sent as object with _id
       studentUser = await User.findById(student._id);
-    } else {
+    } else if (body.name && body.email && body.password) {
+      // Create new student from enquiry fields
       studentUser = await User.create({
-        ...student,
+        name: body.name,
+        email: body.email,
+        phone: body.phone,
+        password: body.password,
         role: 'student',
         branch: req.user.branch
       });
+    } else {
+      return res.status(400).json({ success: false, message: 'Student information is required' });
     }
+
+    // Handle photo upload
+    const photoPath = req.file ? `/uploads/photos/${req.file.filename}` : '';
 
     const admission = await Admission.create({
       enrollmentNumber,
       student: studentUser._id,
       course,
       batch,
+      admissionDate,
       fees,
-      documents,
-      referralBy,
+      documents: {
+        photo: photoPath
+      },
+      status,
       branch: req.user.branch,
       admittedBy: req.user.id
+    });
+
+    // Update student's admission history
+    await User.findByIdAndUpdate(studentUser._id, {
+      $push: { admissionHistory: admission._id }
     });
 
     // Update batch enrolled count

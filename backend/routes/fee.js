@@ -8,7 +8,8 @@ const {
   getPaymentSchedules,
   updatePaymentSchedule,
   requestConcession,
-  approveConcession
+  approveConcession,
+  generateFeeReceiptPDF
 } = require('../controllers/fee');
 const { protect, authorize } = require('../middleware/auth');
 
@@ -18,6 +19,8 @@ router.route('/payments')
 
 router.route('/payments/:id')
   .get(protect, getFeePaymentById);
+
+router.get('/payments/:id/pdf', protect, generateFeeReceiptPDF);
 
 router.route('/schedules')
   .post(protect, authorize('accountant', 'branch_admin', 'super_admin'), createPaymentSchedule)

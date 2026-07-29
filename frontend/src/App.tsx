@@ -13,6 +13,11 @@ import IDCards from './pages/IDCards'
 import AdminPanel from './pages/AdminPanel'
 import Reports from './pages/Reports'
 import Tasks from './pages/Tasks'
+import Batches from './pages/Batches'
+import Branches from './pages/Branches'
+import Faculty from './pages/Faculty'
+import Attendance from './pages/Attendance'
+import { Toaster } from 'sonner'
 
 function App() {
   return (
@@ -32,8 +37,13 @@ function App() {
             <Route path="admin" element={<AdminPanel />} />
             <Route path="reports" element={<Reports />} />
             <Route path="tasks" element={<Tasks />} />
+            <Route path="batches" element={<Batches />} />
+            <Route path="branches" element={<Branches />} />
+            <Route path="faculty" element={<Faculty />} />
+            <Route path="attendance" element={<Attendance />} />
           </Route>
         </Routes>
+        <Toaster />
       </BrowserRouter>
     </AuthProvider>
   )

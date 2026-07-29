@@ -30,7 +30,13 @@ const admissionSchema = new mongoose.Schema({
     paid: { type: Number, default: 0 },
     pending: { type: Number, required: true },
     discount: { type: Number, default: 0 },
-    scholarship: { type: Number, default: 0 }
+    scholarship: { type: Number, default: 0 },
+    feeStructureSnapshot: {
+      type: { type: String, enum: ['lumpsum', 'installments'] },
+      numberOfInstallments: { type: Number },
+      firstInstallmentAmount: { type: Number },
+      otherInstallmentAmount: { type: Number }
+    }
   },
   documents: {
     photo: String,

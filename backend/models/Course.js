@@ -19,7 +19,13 @@ const courseSchema = new mongoose.Schema({
   fees: {
     actual: { type: Number, required: true },
     discounted: Number,
-    currency: { type: String, default: 'INR' }
+    currency: { type: String, default: 'INR' },
+    feeStructure: {
+      type: { type: String, enum: ['lumpsum', 'installments'], default: 'lumpsum' },
+      numberOfInstallments: { type: Number, default: 1 },
+      firstInstallmentAmount: { type: Number },
+      otherInstallmentAmount: { type: Number }
+    }
   },
   syllabus: [{
     module: String,

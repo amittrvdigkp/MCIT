@@ -46,7 +46,17 @@ const userSchema = new mongoose.Schema({
   },
   permissions: [{
     type: String
-  }]
+  }],
+  admissionHistory: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Admission'
+  }],
+  // Faculty-specific fields
+  qualification: String,
+  specialization: String,
+  experience: Number,
+  joiningDate: Date,
+  salary: Number
 }, {
   timestamps: true
 });

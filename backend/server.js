@@ -16,6 +16,9 @@ const idCardRoutes = require('./routes/idCard');
 const adminRoutes = require('./routes/admin');
 const reportRoutes = require('./routes/report');
 const taskRoutes = require('./routes/task');
+const branchRoutes = require('./routes/branch');
+const batchRoutes = require('./routes/batch');
+const attendanceRoutes = require('./routes/attendance');
 
 const app = express();
 
@@ -44,6 +47,9 @@ app.use('/api/idcards', idCardRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/tasks', taskRoutes);
+app.use('/api/branches', branchRoutes);
+app.use('/api/batches', batchRoutes);
+app.use('/api/attendance', attendanceRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

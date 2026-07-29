@@ -13,7 +13,7 @@ export default defineConfig({
     port: 3000,
     proxy: {
       '/api': {
-        target: 'http://localhost:5000',
+        target: 'https://a9bf-45-118-159-32.ngrok-free.app',
         changeOrigin: true,
       },
     },

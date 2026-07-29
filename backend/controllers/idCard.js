@@ -2,6 +2,7 @@ const IDCard = require('../models/IDCard');
 const Admission = require('../models/Admission');
 const AuditLog = require('../models/AuditLog');
 const QRCode = require('qrcode');
+const PDFDocument = require('pdfkit');
 const path = require('path');
 const fs = require('fs');
 
@@ -254,6 +255,135 @@ const renewIDCard = async (req, res) => {
   }
 };
 
+// @desc    Generate ID card PDF
+// @route   GET /api/idcards/:id/pdf
+// @access  Private
+const generateIDCardPDF = async (req, res) => {
+  try {
+    const idCard = await IDCard.findById(req.params.id)
+      .populate('student', 'name email phone')
+      .populate('course', 'name')
+      .populate('batch', 'batchName')
+      .populate('branch', 'name address');
+
+    if (!idCard) {
+      return res.status(404).json({ success: false, message: 'ID Card not found' });
+    }
+
+    // Get admission to fetch student photo
+    const Admission = require('../models/Admission');
+    const admission = await Admission.findOne({ student: idCard.student._id });
+
+    const uploadsDir = path.join(__dirname, '../uploads/idcards');
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+    }
+
+    const pdfPath = path.join(uploadsDir, `idcard-${idCard.cardNumber}.pdf`);
+
+    // Create PDF (ID card size)
+    const doc = new PDFDocument({ size: [300, 480], margin: 10 });
+    doc.pipe(fs.createWriteStream(pdfPath));
+
+    // Border
+    doc.rect(5, 5, 290, 470).stroke();
+
+    // Header
+    doc.fontSize(16).font('Helvetica-Bold').text('STUDENT ID CARD', { align: 'center' });
+    doc.moveDown();
+
+    // Institute Name
+    doc.fontSize(10).text(idCard.branch.name || 'MCIT Institute', { align: 'center' });
+    doc.moveDown();
+
+    // Student Photo (if available)
+    if (admission?.documents?.photo) {
+      const photoPath = path.join(__dirname, '..', admission.documents.photo);
+      if (fs.existsSync(photoPath)) {
+        doc.image(photoPath, 100, 80, { width: 100, height: 120 });
+      }
+    }
+
+    // Card Number
+    doc.fontSize(8).text(`Card No: ${idCard.cardNumber}`, { align: 'center' });
+    doc.moveDown();
+
+    // Student Details
+    doc.fontSize(10).font('Helvetica-Bold').text('Student Details:');
+    doc.fontSize(9).font('Helvetica').text(`Name: ${idCard.student.name}`);
+    doc.text(`Email: ${idCard.student.email}`);
+    if (idCard.student.phone) {
+      doc.text(`Phone: ${idCard.student.phone}`);
+    }
+    doc.moveDown();
+
+    // Course Details
+    doc.fontSize(10).font('Helvetica-Bold').text('Course Details:');
+    doc.fontSize(9).font('Helvetica').text(`Course: ${idCard.course.name}`);
+    if (idCard.batch) {
+      doc.text(`Batch: ${idCard.batch.batchName}`);
+    }
+    doc.moveDown();
+
+    // Additional Fields
+    if (idCard.fields) {
+      doc.fontSize(10).font('Helvetica-Bold').text('Additional Info:');
+      doc.fontSize(9).font('Helvetica');
+      if (idCard.fields.bloodGroup) {
+        doc.text(`Blood Group: ${idCard.fields.bloodGroup}`);
+      }
+      if (idCard.fields.emergencyContact) {
+        doc.text(`Emergency: ${idCard.fields.emergencyContact}`);
+      }
+      if (idCard.fields.address) {
+        doc.text(`Address: ${idCard.fields.address}`);
+      }
+      doc.moveDown();
+    }
+
+    // Dates
+    doc.fontSize(9).text(`Issue Date: ${new Date(idCard.issueDate).toLocaleDateString()}`);
+    if (idCard.expiryDate) {
+      doc.text(`Expiry Date: ${new Date(idCard.expiryDate).toLocaleDateString()}`);
+    }
+    doc.moveDown(2);
+
+    // Generate QR Code
+    const qrData = `IDCARD:${idCard.cardNumber}|STU:${idCard.student.name}|COURSE:${idCard.course.name}`;
+    const qrCodeDataUrl = await QRCode.toDataURL(qrData);
+
+    // Add QR Code to bottom
+    doc.image(qrCodeDataUrl, 100, 400, { width: 100, height: 100 });
+    doc.fontSize(8).text('Scan to Verify', 115, 505, { width: 70, align: 'center' });
+
+    // Footer
+    doc.fontSize(8).text('This card is property of the institute.', { align: 'center' });
+    doc.text('If found, please return to the institute.', { align: 'center' });
+
+    doc.end();
+
+    // Log audit
+    await AuditLog.create({
+      user: req.user.id,
+      action: 'generate_idcard_pdf',
+      entity: 'IDCard',
+      entityId: idCard._id,
+      details: { cardNumber: idCard.cardNumber },
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent'),
+      branch: req.user.branch
+    });
+
+    res.json({ 
+      success: true, 
+      message: 'ID Card PDF generated successfully',
+      pdfPath: `/uploads/idcards/idcard-${idCard.cardNumber}.pdf`
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 module.exports = {
   createIDCard,
   getIDCards,
@@ -261,5 +391,6 @@ module.exports = {
   updateIDCard,
   bulkGenerateIDCards,
   reportLostCard,
-  renewIDCard
+  renewIDCard,
+  generateIDCardPDF
 };

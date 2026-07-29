@@ -100,6 +100,12 @@ const marksheetSchema = new mongoose.Schema({
     type: Date,
     default: Date.now
   },
+  issuedDate: Date,
+  status: {
+    type: String,
+    enum: ['pending', 'issued', 'reprinted', 'cancelled'],
+    default: 'pending'
+  },
   template: {
     type: String,
     default: 'default'

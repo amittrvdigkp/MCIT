@@ -125,7 +125,7 @@ const getAuditLogs = async (req, res) => {
 // @access  Private
 const getUsers = async (req, res) => {
   try {
-    const { role, branch, isActive } = req.query;
+    const { role, branch, isActive, search, page = 1, limit = 20 } = req.query;
     
     let query = {};
     if (req.user.role !== 'super_admin') {
@@ -134,13 +134,33 @@ const getUsers = async (req, res) => {
     if (role) query.role = role;
     if (branch) query.branch = branch;
     if (isActive !== undefined) query.isActive = isActive === 'true';
+    
+    // Search by name or email
+    if (search) {
+      query.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { email: { $regex: search, $options: 'i' } },
+        { phone: { $regex: search, $options: 'i' } }
+      ];
+    }
 
     const users = await User.find(query)
       .populate('branch', 'name')
       .select('-password')
-      .sort({ name: 1 });
+      .sort({ name: 1 })
+      .skip((page - 1) * limit)
+      .limit(parseInt(limit));
 
-    res.json({ success: true, count: users.length, data: users });
+    const total = await User.countDocuments(query);
+
+    res.json({ 
+      success: true, 
+      count: users.length,
+      total,
+      pages: Math.ceil(total / limit),
+      currentPage: parseInt(page),
+      data: users 
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

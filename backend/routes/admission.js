@@ -11,9 +11,10 @@ const {
   approveDiscount
 } = require('../controllers/admission');
 const { protect, authorize } = require('../middleware/auth');
+const upload = require('../middleware/upload');
 
 router.route('/')
-  .post(protect, authorize('receptionist', 'branch_admin', 'super_admin'), createAdmission)
+  .post(protect, authorize('receptionist', 'branch_admin', 'super_admin'), upload.single('photo'), createAdmission)
   .get(protect, getAdmissions);
 
 router.route('/:id')

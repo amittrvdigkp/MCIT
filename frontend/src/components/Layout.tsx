@@ -15,7 +15,11 @@ import {
   CheckSquare,
   LogOut,
   Menu,
-  X
+  X,
+  Layers,
+  Building2,
+  GraduationCap,
+  CalendarCheck
 } from 'lucide-react'
 import { useState } from 'react'
 
@@ -28,6 +32,10 @@ const navigation = [
   { name: 'Stock', href: '/stock', icon: Package },
   { name: 'Certificates', href: '/certificates', icon: Award },
   { name: 'ID Cards', href: '/idcards', icon: CreditCard },
+  { name: 'Attendance', href: '/attendance', icon: CalendarCheck },
+  { name: 'Batches', href: '/batches', icon: Layers },
+  { name: 'Branches', href: '/branches', icon: Building2 },
+  { name: 'Faculty', href: '/faculty', icon: GraduationCap },
   { name: 'Admin', href: '/admin', icon: Settings },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
   { name: 'Tasks', href: '/tasks', icon: CheckSquare },

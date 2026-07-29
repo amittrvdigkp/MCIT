@@ -5,6 +5,7 @@ const { Certificate } = require('../models/Certificate');
 const { StockTransaction } = require('../models/Stock');
 const Course = require('../models/Course');
 const Batch = require('../models/Batch');
+const Attendance = require('../models/Attendance');
 
 // @desc    Get enquiry conversion funnel
 // @route   GET /api/reports/enquiry-funnel
@@ -158,18 +159,68 @@ const getAttendanceReport = async (req, res) => {
   try {
     const { batch, startDate, endDate } = req.query;
     
-    // This is a placeholder - you would need an Attendance model
-    // For now, return mock data structure
+    let query = {};
+    if (req.user.role !== 'super_admin') {
+      query.branch = req.user.branch;
+    }
+    if (batch) query.batch = batch;
+    if (startDate || endDate) {
+      query.date = {};
+      if (startDate) query.date.$gte = new Date(startDate);
+      if (endDate) query.date.$lte = new Date(endDate);
+    }
+
+    const attendance = await Attendance.find(query)
+      .populate('student', 'name email')
+      .populate('batch', 'batchName')
+      .sort({ date: -1 });
+
+    // Calculate statistics
+    const stats = {
+      total: attendance.length,
+      present: attendance.filter(a => a.status === 'present').length,
+      absent: attendance.filter(a => a.status === 'absent').length,
+      late: attendance.filter(a => a.status === 'late').length,
+      halfDay: attendance.filter(a => a.status === 'half_day').length,
+      percentage: attendance.length > 0 
+        ? Math.round((attendance.filter(a => a.status === 'present').length / attendance.length) * 100)
+        : 0
+    };
+
+    // Group by date
+    const byDate = {};
+    attendance.forEach(att => {
+      const date = att.date.toISOString().split('T')[0];
+      if (!byDate[date]) byDate[date] = { present: 0, absent: 0, late: 0, halfDay: 0 };
+      byDate[date][att.status]++;
+    });
+
+    // Group by student
+    const byStudent = {};
+    attendance.forEach(att => {
+      const studentId = att.student._id.toString();
+      if (!byStudent[studentId]) {
+        byStudent[studentId] = {
+          student: att.student,
+          present: 0,
+          absent: 0,
+          late: 0,
+          halfDay: 0,
+          total: 0
+        };
+      }
+      byStudent[studentId][att.status]++;
+      byStudent[studentId].total++;
+      byStudent[studentId].percentage = Math.round((byStudent[studentId].present / byStudent[studentId].total) * 100);
+    });
+
     res.json({
       success: true,
       data: {
-        message: 'Attendance module requires separate implementation',
-        structure: {
-          batch,
-          dateRange: { startDate, endDate },
-          students: [],
-          overallPercentage: 0
-        }
+        attendance,
+        stats,
+        byDate,
+        byStudent
       }
     });
   } catch (error) {

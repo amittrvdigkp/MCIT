@@ -7,7 +7,8 @@ const {
   updateIDCard,
   bulkGenerateIDCards,
   reportLostCard,
-  renewIDCard
+  renewIDCard,
+  generateIDCardPDF
 } = require('../controllers/idCard');
 const { protect, authorize } = require('../middleware/auth');
 
@@ -22,5 +23,6 @@ router.route('/:id')
 router.post('/bulk', protect, authorize('branch_admin', 'super_admin'), bulkGenerateIDCards);
 router.post('/:id/report-lost', protect, reportLostCard);
 router.post('/:id/renew', protect, authorize('branch_admin', 'super_admin'), renewIDCard);
+router.get('/:id/pdf', protect, generateIDCardPDF);
 
 module.exports = router;

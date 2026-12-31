@@ -14,28 +14,29 @@ const {
   generateCertificatePDF,
   generateMarksheetPDF
 } = require('../controllers/certificate');
-const { protect, authorize } = require('../middleware/auth');
+const { protect, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS } = require('../config/permissions');
 
 router.route('/certificates')
-  .post(protect, authorize('branch_admin', 'super_admin'), createCertificate)
-  .get(protect, getCertificates);
+  .post(protect, requirePermission(PERMISSIONS.CERTIFICATES_CREATE), createCertificate)
+  .get(protect, requirePermission(PERMISSIONS.CERTIFICATES_VIEW), getCertificates);
 
 router.route('/certificates/:id')
-  .get(protect, getCertificateById);
+  .get(protect, requirePermission(PERMISSIONS.CERTIFICATES_VIEW), getCertificateById);
 
-router.post('/certificates/bulk', protect, authorize('branch_admin', 'super_admin'), bulkGenerateCertificates);
-router.post('/certificates/:id/reprint', protect, authorize('branch_admin', 'super_admin'), reprintCertificate);
-router.get('/certificates/verify/:certificateNumber', protect, verifyCertificate);
-router.get('/certificates/:id/pdf', protect, generateCertificatePDF);
+router.post('/certificates/bulk', protect, requirePermission(PERMISSIONS.CERTIFICATES_CREATE), bulkGenerateCertificates);
+router.post('/certificates/:id/reprint', protect, requirePermission(PERMISSIONS.CERTIFICATES_UPDATE), reprintCertificate);
+router.get('/certificates/verify/:certificateNumber', protect, requirePermission(PERMISSIONS.CERTIFICATES_VIEW), verifyCertificate);
+router.get('/certificates/:id/pdf', protect, requirePermission(PERMISSIONS.CERTIFICATES_VIEW), generateCertificatePDF);
 
 router.route('/marksheets')
-  .post(protect, authorize('branch_admin', 'super_admin'), createMarksheet)
-  .get(protect, getMarksheets);
+  .post(protect, requirePermission(PERMISSIONS.CERTIFICATES_CREATE), createMarksheet)
+  .get(protect, requirePermission(PERMISSIONS.CERTIFICATES_VIEW), getMarksheets);
 
 router.route('/marksheets/:id')
-  .get(protect, getMarksheetById);
+  .get(protect, requirePermission(PERMISSIONS.CERTIFICATES_VIEW), getMarksheetById);
 
-router.put('/marksheets/:id/issue', protect, authorize('branch_admin', 'super_admin'), issueMarksheet);
-router.get('/marksheets/:id/pdf', protect, generateMarksheetPDF);
+router.put('/marksheets/:id/issue', protect, requirePermission(PERMISSIONS.CERTIFICATES_UPDATE), issueMarksheet);
+router.get('/marksheets/:id/pdf', protect, requirePermission(PERMISSIONS.CERTIFICATES_VIEW), generateMarksheetPDF);
 
 module.exports = router;

@@ -3,11 +3,38 @@ import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Plus, Pencil, Trash2, Eye, Printer } from 'lucide-react'
 import { toast } from 'sonner'
+import { TableToolbar } from '@/components/ui/table-toolbar'
+import { Pagination } from '@/components/ui/pagination'
+import { useTableState } from '@/hooks/useTableState'
+
+const FEE_FILTERS = [
+  {
+    key: 'status',
+    label: 'Status',
+    options: [
+      { value: 'pending', label: 'Pending' },
+      { value: 'paid', label: 'Paid' },
+      { value: 'overdue', label: 'Overdue' },
+      { value: 'waived', label: 'Waived' },
+    ],
+  },
+  {
+    key: 'paymentMethod',
+    label: 'Method',
+    options: [
+      { value: 'cash', label: 'Cash' },
+      { value: 'card', label: 'Card' },
+      { value: 'upi', label: 'UPI' },
+      { value: 'bank_transfer', label: 'Bank Transfer' },
+      { value: 'cheque', label: 'Cheque' },
+    ],
+  },
+]
 
 export default function Fees() {
   const [fees, setFees] = useState<any[]>([])
@@ -166,12 +193,21 @@ export default function Fees() {
     setFormData({ ...formData, [e.target.name]: e.target.value })
   }
 
+  const table = useTableState(fees, {
+    pageSize: 10,
+    filters: FEE_FILTERS,
+    searchFn: (item, q) =>
+      [item.receiptNumber, item.transactionId, item.admission?.enrollmentNumber, item.admission?.student?.name]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q)),
+  })
+
   if (loading) return <div>Loading...</div>
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">Fee Management</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Fee Management</h1>
         <Button onClick={handleCreate}>
           <Plus className="h-4 w-4 mr-2" />
           Record Payment
@@ -182,7 +218,18 @@ export default function Fees() {
         <CardHeader>
           <CardTitle>Fee Payments</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <TableToolbar
+            search={table.search}
+            onSearchChange={table.setSearch}
+            searchPlaceholder="Search by receipt no, enrollment no or student..."
+            filters={FEE_FILTERS}
+            filterValues={table.filterValues}
+            onFilterChange={table.setFilter}
+            onReset={table.resetFilters}
+            hasActiveFilters={table.hasActiveFilters}
+            total={table.total}
+          />
           <Table>
             <TableHeader>
               <TableRow>
@@ -196,7 +243,14 @@ export default function Fees() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {fees.map((fee) => (
+              {table.paginated.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center py-8 text-gray-500">
+                    No fee records found
+                  </TableCell>
+                </TableRow>
+              ) : (
+                table.paginated.map((fee) => (
                 <TableRow key={fee._id}>
                   <TableCell>{fee.receiptNumber}</TableCell>
                   <TableCell>{fee.admission?.enrollmentNumber || '-'}</TableCell>
@@ -221,18 +275,34 @@ export default function Fees() {
                     </div>
                   </TableCell>
                 </TableRow>
-              ))}
+                ))
+              )}
             </TableBody>
           </Table>
+          <Pagination
+            page={table.page}
+            totalPages={table.totalPages}
+            total={table.total}
+            pageSize={table.pageSize}
+            onPageChange={table.setPage}
+          />
         </CardContent>
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingFee ? 'Edit Payment' : 'Record Payment'}</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleSubmit}>
+        <DialogHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <DialogTitle>{editingFee ? 'Edit Payment' : 'Record Payment'}</DialogTitle>
+              <DialogDescription>
+                {editingFee ? 'Update payment details' : 'Record a new fee payment'}
+              </DialogDescription>
+            </div>
+            <DialogClose onClick={() => setDialogOpen(false)} />
+          </div>
+        </DialogHeader>
+        <DialogContent>
+          <form id="fee-form" onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-4">
               <div>
                 <Label htmlFor="admission">Admission *</Label>
@@ -384,12 +454,12 @@ export default function Fees() {
                 </div>
               </div>
             </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-              <Button type="submit">{editingFee ? 'Update' : 'Record'}</Button>
-            </DialogFooter>
           </form>
         </DialogContent>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+          <Button type="submit" form="fee-form">{editingFee ? 'Update' : 'Record'}</Button>
+        </DialogFooter>
       </Dialog>
     </div>
   )

@@ -14,29 +14,30 @@ const {
   createBranch,
   getBranches
 } = require('../controllers/admin');
-const { protect, authorize } = require('../middleware/auth');
+const { protect, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS } = require('../config/permissions');
 
-router.get('/dashboard', protect, getDashboardStats);
-router.get('/audit-logs', protect, authorize('super_admin', 'branch_admin'), getAuditLogs);
+router.get('/dashboard', protect, requirePermission(PERMISSIONS.DASHBOARD_VIEW), getDashboardStats);
+router.get('/audit-logs', protect, requirePermission(PERMISSIONS.ADMIN_AUDIT_VIEW), getAuditLogs);
 
 router.route('/users')
-  .get(protect, authorize('super_admin', 'branch_admin'), getUsers)
-  .post(protect, authorize('super_admin', 'branch_admin'), createUser);
+  .get(protect, requirePermission(PERMISSIONS.ADMIN_USERS_VIEW), getUsers)
+  .post(protect, requirePermission(PERMISSIONS.ADMIN_USERS_CREATE), createUser);
 
 router.route('/users/:id')
-  .put(protect, authorize('super_admin', 'branch_admin'), updateUser)
-  .delete(protect, authorize('super_admin'), deleteUser);
+  .put(protect, requirePermission(PERMISSIONS.ADMIN_USERS_UPDATE), updateUser)
+  .delete(protect, requirePermission(PERMISSIONS.ADMIN_USERS_DELETE), deleteUser);
 
 router.route('/settings')
-  .get(protect, authorize('super_admin', 'branch_admin'), getSystemSettings)
-  .put(protect, authorize('super_admin', 'branch_admin'), updateSystemSettings);
+  .get(protect, requirePermission(PERMISSIONS.ADMIN_SETTINGS_VIEW), getSystemSettings)
+  .put(protect, requirePermission(PERMISSIONS.ADMIN_SETTINGS_UPDATE), updateSystemSettings);
 
 router.route('/announcements')
-  .post(protect, authorize('super_admin', 'branch_admin'), createAnnouncement)
-  .get(protect, getAnnouncements);
+  .post(protect, requirePermission(PERMISSIONS.ADMIN_ANNOUNCEMENTS_CREATE), createAnnouncement)
+  .get(protect, requirePermission(PERMISSIONS.ADMIN_VIEW), getAnnouncements);
 
 router.route('/branches')
-  .post(protect, authorize('super_admin'), createBranch)
-  .get(protect, authorize('super_admin'), getBranches);
+  .post(protect, requirePermission(PERMISSIONS.ADMIN_BRANCHES_CREATE), createBranch)
+  .get(protect, requirePermission(PERMISSIONS.ADMIN_BRANCHES_CREATE), getBranches);
 
 module.exports = router;

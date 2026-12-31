@@ -201,7 +201,7 @@ const createStockTransaction = async (req, res) => {
 // @access  Private
 const getStockTransactions = async (req, res) => {
   try {
-    const { item, type, startDate, endDate } = req.query;
+    const { item, type, issuedTo, returned, startDate, endDate } = req.query;
     
     let query = {};
     if (req.user.role !== 'super_admin') {
@@ -209,6 +209,9 @@ const getStockTransactions = async (req, res) => {
     }
     if (item) query.item = item;
     if (type) query.type = type;
+    if (issuedTo) query.issuedTo = issuedTo;
+    if (returned === 'true') query.actualReturnDate = { $ne: null };
+    if (returned === 'false') query.actualReturnDate = null;
     if (startDate || endDate) {
       query.transactionDate = {};
       if (startDate) query.transactionDate.$gte = new Date(startDate);
@@ -319,31 +322,43 @@ const updateVendor = async (req, res) => {
 // @access  Private
 const issueItem = async (req, res) => {
   try {
-    const { issuedTo, issuedFor, returnExpected, returnDate, notes } = req.body;
+    const { issuedTo, issuedFor, quantity, returnExpected, returnDate, notes } = req.body;
+
+    if (!issuedTo) {
+      return res.status(400).json({ success: false, message: 'issuedTo (student) is required' });
+    }
+
+    const issueQty = parseInt(quantity) || 1;
+    if (issueQty < 1) {
+      return res.status(400).json({ success: false, message: 'Quantity must be at least 1' });
+    }
 
     const item = await Item.findById(req.params.id);
     if (!item) {
       return res.status(404).json({ success: false, message: 'Item not found' });
     }
 
-    if (item.quantity < 1) {
-      return res.status(400).json({ success: false, message: 'Insufficient stock' });
+    if (item.quantity < issueQty) {
+      return res.status(400).json({ 
+        success: false, 
+        message: `Insufficient stock. Available: ${item.quantity}, requested: ${issueQty}` 
+      });
     }
 
     const transaction = await StockTransaction.create({
       item: req.params.id,
       type: 'out',
-      quantity: 1,
+      quantity: issueQty,
       issuedTo,
       issuedFor,
-      returnExpected,
-      returnDate,
+      returnExpected: !!returnExpected,
+      returnDate: returnDate || undefined,
       notes,
       branch: req.user.branch,
       performedBy: req.user.id
     });
 
-    item.quantity -= 1;
+    item.quantity -= issueQty;
     await item.save();
 
     // Log audit
@@ -352,13 +367,18 @@ const issueItem = async (req, res) => {
       action: 'issue_item',
       entity: 'StockTransaction',
       entityId: transaction._id,
-      details: { issuedTo },
+      details: { issuedTo, quantity: issueQty },
       ipAddress: req.ip,
       userAgent: req.get('user-agent'),
       branch: req.user.branch
     });
 
-    res.status(201).json({ success: true, data: transaction });
+    const populated = await StockTransaction.findById(transaction._id)
+      .populate('item', 'name code')
+      .populate('issuedTo', 'name email')
+      .populate('performedBy', 'name');
+
+    res.status(201).json({ success: true, data: populated });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -376,12 +396,20 @@ const returnItem = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Transaction not found' });
     }
 
+    if (transaction.actualReturnDate) {
+      return res.status(400).json({ success: false, message: 'Item already returned' });
+    }
+
+    if (transaction.item.toString() !== req.params.id) {
+      return res.status(400).json({ success: false, message: 'Transaction does not belong to this item' });
+    }
+
     transaction.actualReturnDate = Date.now();
     await transaction.save();
 
     const item = await Item.findById(req.params.id);
     if (item) {
-      item.quantity += 1;
+      item.quantity += transaction.quantity;
       await item.save();
     }
 
@@ -403,6 +431,25 @@ const returnItem = async (req, res) => {
   }
 };
 
+// @desc    Get current user's stock allotments
+// @route   GET /api/stock/my-allotments
+// @access  Private
+const getMyAllotments = async (req, res) => {
+  try {
+    const allotments = await StockTransaction.find({
+      issuedTo: req.user.id,
+      type: 'out'
+    })
+      .populate('item', 'name code category unit')
+      .populate('performedBy', 'name')
+      .sort({ transactionDate: -1 });
+
+    res.json({ success: true, count: allotments.length, data: allotments });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 module.exports = {
   createItem,
   getItems,
@@ -415,5 +462,6 @@ module.exports = {
   getVendors,
   updateVendor,
   issueItem,
-  returnItem
+  returnItem,
+  getMyAllotments
 };

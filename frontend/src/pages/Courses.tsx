@@ -3,11 +3,39 @@ import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { TableToolbar } from '@/components/ui/table-toolbar'
+import { Pagination } from '@/components/ui/pagination'
+import { useTableState } from '@/hooks/useTableState'
+
+const COURSE_FILTERS = [
+  {
+    key: 'category',
+    label: 'Category',
+    options: [
+      { value: 'programming', label: 'Programming' },
+      { value: 'design', label: 'Design' },
+      { value: 'hardware', label: 'Hardware' },
+      { value: 'networking', label: 'Networking' },
+      { value: 'data_science', label: 'Data Science' },
+      { value: 'cloud', label: 'Cloud' },
+      { value: 'other', label: 'Other' },
+    ],
+  },
+  {
+    key: 'isActive',
+    label: 'Status',
+    options: [
+      { value: 'true', label: 'Active' },
+      { value: 'false', label: 'Inactive' },
+    ],
+    getValue: (item: any) => String(item.isActive),
+  },
+]
 
 export default function Courses() {
   const [courses, setCourses] = useState<any[]>([])
@@ -157,12 +185,21 @@ export default function Courses() {
     setFormData({ ...formData, [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value })
   }
 
+  const table = useTableState(courses, {
+    pageSize: 10,
+    filters: COURSE_FILTERS,
+    searchFn: (item, q) =>
+      [item.name, item.code, item.category, item.description]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q)),
+  })
+
   if (loading) return <div>Loading...</div>
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">Courses</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Courses</h1>
         <Button onClick={handleCreate}>
           <Plus className="h-4 w-4 mr-2" />
           New Course
@@ -173,7 +210,18 @@ export default function Courses() {
         <CardHeader>
           <CardTitle>All Courses</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <TableToolbar
+            search={table.search}
+            onSearchChange={table.setSearch}
+            searchPlaceholder="Search by name, code or category..."
+            filters={COURSE_FILTERS}
+            filterValues={table.filterValues}
+            onFilterChange={table.setFilter}
+            onReset={table.resetFilters}
+            hasActiveFilters={table.hasActiveFilters}
+            total={table.total}
+          />
           <Table>
             <TableHeader>
               <TableRow>
@@ -187,7 +235,14 @@ export default function Courses() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {courses.map((course) => (
+              {table.paginated.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center py-8 text-gray-500">
+                    No courses found
+                  </TableCell>
+                </TableRow>
+              ) : (
+                table.paginated.map((course) => (
                 <TableRow key={course._id}>
                   <TableCell>{course.code}</TableCell>
                   <TableCell>{course.name}</TableCell>
@@ -206,18 +261,34 @@ export default function Courses() {
                     </div>
                   </TableCell>
                 </TableRow>
-              ))}
+                ))
+              )}
             </TableBody>
           </Table>
+          <Pagination
+            page={table.page}
+            totalPages={table.totalPages}
+            total={table.total}
+            pageSize={table.pageSize}
+            onPageChange={table.setPage}
+          />
         </CardContent>
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingCourse ? 'Edit Course' : 'New Course'}</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleSubmit}>
+        <DialogHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <DialogTitle>{editingCourse ? 'Edit Course' : 'New Course'}</DialogTitle>
+              <DialogDescription>
+                {editingCourse ? 'Update course details' : 'Add a new course to the catalog'}
+              </DialogDescription>
+            </div>
+            <DialogClose onClick={() => setDialogOpen(false)} />
+          </div>
+        </DialogHeader>
+        <DialogContent>
+          <form id="course-form" onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -428,12 +499,12 @@ export default function Courses() {
                 <Label htmlFor="isActive">Active</Label>
               </div>
             </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-              <Button type="submit">{editingCourse ? 'Update' : 'Create'}</Button>
-            </DialogFooter>
           </form>
         </DialogContent>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+          <Button type="submit" form="course-form">{editingCourse ? 'Update' : 'Create'}</Button>
+        </DialogFooter>
       </Dialog>
     </div>
   )

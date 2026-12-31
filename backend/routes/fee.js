@@ -11,25 +11,26 @@ const {
   approveConcession,
   generateFeeReceiptPDF
 } = require('../controllers/fee');
-const { protect, authorize } = require('../middleware/auth');
+const { protect, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS } = require('../config/permissions');
 
 router.route('/payments')
-  .post(protect, authorize('accountant', 'receptionist', 'branch_admin', 'super_admin'), createFeePayment)
-  .get(protect, getFeePayments);
+  .post(protect, requirePermission(PERMISSIONS.FEES_CREATE), createFeePayment)
+  .get(protect, requirePermission(PERMISSIONS.FEES_VIEW), getFeePayments);
 
 router.route('/payments/:id')
-  .get(protect, getFeePaymentById);
+  .get(protect, requirePermission(PERMISSIONS.FEES_VIEW), getFeePaymentById);
 
-router.get('/payments/:id/pdf', protect, generateFeeReceiptPDF);
+router.get('/payments/:id/pdf', protect, requirePermission(PERMISSIONS.FEES_VIEW), generateFeeReceiptPDF);
 
 router.route('/schedules')
-  .post(protect, authorize('accountant', 'branch_admin', 'super_admin'), createPaymentSchedule)
-  .get(protect, getPaymentSchedules);
+  .post(protect, requirePermission(PERMISSIONS.FEES_CREATE), createPaymentSchedule)
+  .get(protect, requirePermission(PERMISSIONS.FEES_VIEW), getPaymentSchedules);
 
 router.route('/schedules/:id')
-  .put(protect, authorize('accountant', 'branch_admin', 'super_admin'), updatePaymentSchedule);
+  .put(protect, requirePermission(PERMISSIONS.FEES_UPDATE), updatePaymentSchedule);
 
-router.post('/concession-request', protect, authorize('accountant', 'receptionist'), requestConcession);
-router.put('/concession-approve', protect, authorize('branch_admin', 'super_admin'), approveConcession);
+router.post('/concession-request', protect, requirePermission(PERMISSIONS.FEES_CREATE), requestConcession);
+router.put('/concession-approve', protect, requirePermission(PERMISSIONS.FEES_UPDATE), approveConcession);
 
 module.exports = router;

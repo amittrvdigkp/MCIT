@@ -3,11 +3,48 @@ import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { TableToolbar } from '@/components/ui/table-toolbar'
+import { Pagination } from '@/components/ui/pagination'
+import { useTableState } from '@/hooks/useTableState'
+
+const TASK_FILTERS = [
+  {
+    key: 'status',
+    label: 'Status',
+    options: [
+      { value: 'pending', label: 'Pending' },
+      { value: 'in_progress', label: 'In Progress' },
+      { value: 'submitted', label: 'Submitted' },
+      { value: 'completed', label: 'Completed' },
+      { value: 'overdue', label: 'Overdue' },
+    ],
+  },
+  {
+    key: 'priority',
+    label: 'Priority',
+    options: [
+      { value: 'low', label: 'Low' },
+      { value: 'medium', label: 'Medium' },
+      { value: 'high', label: 'High' },
+    ],
+  },
+  {
+    key: 'type',
+    label: 'Type',
+    options: [
+      { value: 'assignment', label: 'Assignment' },
+      { value: 'project', label: 'Project' },
+      { value: 'exercise', label: 'Exercise' },
+      { value: 'reading', label: 'Reading' },
+      { value: 'other', label: 'Other' },
+    ],
+  },
+]
 
 export default function Tasks() {
   const [tasks, setTasks] = useState<any[]>([])
@@ -151,12 +188,21 @@ export default function Tasks() {
     setFormData({ ...formData, [e.target.name]: e.target.value })
   }
 
+  const table = useTableState(tasks, {
+    pageSize: 10,
+    filters: TASK_FILTERS,
+    searchFn: (item, q) =>
+      [item.title, item.description, item.assignedTo?.name]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q)),
+  })
+
   if (loading) return <div>Loading...</div>
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">Student Tasks</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Student Tasks</h1>
         <Button onClick={handleCreate}>
           <Plus className="h-4 w-4 mr-2" />
           Assign Task
@@ -167,7 +213,18 @@ export default function Tasks() {
         <CardHeader>
           <CardTitle>My Tasks</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <TableToolbar
+            search={table.search}
+            onSearchChange={table.setSearch}
+            searchPlaceholder="Search by title, description or student..."
+            filters={TASK_FILTERS}
+            filterValues={table.filterValues}
+            onFilterChange={table.setFilter}
+            onReset={table.resetFilters}
+            hasActiveFilters={table.hasActiveFilters}
+            total={table.total}
+          />
           <Table>
             <TableHeader>
               <TableRow>
@@ -181,7 +238,14 @@ export default function Tasks() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {tasks.map((task) => (
+              {table.paginated.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center py-8 text-gray-500">
+                    No tasks found
+                  </TableCell>
+                </TableRow>
+              ) : (
+                table.paginated.map((task) => (
                 <TableRow key={task._id}>
                   <TableCell>{task.title}</TableCell>
                   <TableCell>{task.assignedTo?.name || '-'}</TableCell>
@@ -200,18 +264,34 @@ export default function Tasks() {
                     </div>
                   </TableCell>
                 </TableRow>
-              ))}
+                ))
+              )}
             </TableBody>
           </Table>
+          <Pagination
+            page={table.page}
+            totalPages={table.totalPages}
+            total={table.total}
+            pageSize={table.pageSize}
+            onPageChange={table.setPage}
+          />
         </CardContent>
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingTask ? 'Edit Task' : 'Assign Task'}</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleSubmit}>
+        <DialogHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <DialogTitle>{editingTask ? 'Edit Task' : 'Assign Task'}</DialogTitle>
+              <DialogDescription>
+                {editingTask ? 'Update task details' : 'Create a new assignment for students'}
+              </DialogDescription>
+            </div>
+            <DialogClose onClick={() => setDialogOpen(false)} />
+          </div>
+        </DialogHeader>
+        <DialogContent>
+          <form id="task-form" onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-4">
               <div>
                 <Label htmlFor="title">Title *</Label>
@@ -341,12 +421,12 @@ export default function Tasks() {
                 </div>
               </div>
             </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-              <Button type="submit">{editingTask ? 'Update' : 'Assign'}</Button>
-            </DialogFooter>
           </form>
         </DialogContent>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+          <Button type="submit" form="task-form">{editingTask ? 'Update' : 'Assign'}</Button>
+        </DialogFooter>
       </Dialog>
     </div>
   )

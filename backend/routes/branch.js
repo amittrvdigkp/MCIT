@@ -1,10 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const Branch = require('../models/Branch');
-const { protect, authorize } = require('../middleware/auth');
+const { protect, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS } = require('../config/permissions');
 
 // Get all branches
-router.get('/', protect, async (req, res) => {
+router.get('/', protect, requirePermission(PERMISSIONS.BRANCHES_VIEW), async (req, res) => {
   try {
     const branches = await Branch.find();
     res.json({
@@ -20,7 +21,7 @@ router.get('/', protect, async (req, res) => {
 });
 
 // Get single branch
-router.get('/:id', protect, async (req, res) => {
+router.get('/:id', protect, requirePermission(PERMISSIONS.BRANCHES_VIEW), async (req, res) => {
   try {
     const branch = await Branch.findById(req.params.id);
     if (!branch) {
@@ -42,7 +43,7 @@ router.get('/:id', protect, async (req, res) => {
 });
 
 // Create branch
-router.post('/', protect, authorize('super_admin', 'branch_admin'), async (req, res) => {
+router.post('/', protect, requirePermission(PERMISSIONS.BRANCHES_CREATE), async (req, res) => {
   try {
     const branch = await Branch.create(req.body);
     res.status(201).json({
@@ -58,7 +59,7 @@ router.post('/', protect, authorize('super_admin', 'branch_admin'), async (req, 
 });
 
 // Update branch
-router.put('/:id', protect, authorize('super_admin', 'branch_admin'), async (req, res) => {
+router.put('/:id', protect, requirePermission(PERMISSIONS.BRANCHES_UPDATE), async (req, res) => {
   try {
     const branch = await Branch.findByIdAndUpdate(
       req.params.id,
@@ -84,7 +85,7 @@ router.put('/:id', protect, authorize('super_admin', 'branch_admin'), async (req
 });
 
 // Delete branch
-router.delete('/:id', protect, authorize('super_admin'), async (req, res) => {
+router.delete('/:id', protect, requirePermission(PERMISSIONS.BRANCHES_DELETE), async (req, res) => {
   try {
     const branch = await Branch.findByIdAndDelete(req.params.id);
     if (!branch) {

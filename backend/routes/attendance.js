@@ -10,24 +10,25 @@ const {
   getStudentAttendanceReport,
   getBatchAttendanceReport
 } = require('../controllers/attendance');
-const { protect, authorize } = require('../middleware/auth');
+const { protect, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS } = require('../config/permissions');
 
 router.route('/')
-  .post(protect, authorize('receptionist', 'faculty', 'branch_admin', 'super_admin'), createAttendance)
-  .get(protect, getAttendance);
+  .post(protect, requirePermission(PERMISSIONS.ATTENDANCE_CREATE), createAttendance)
+  .get(protect, requirePermission(PERMISSIONS.ATTENDANCE_VIEW), getAttendance);
 
 router.route('/bulk')
-  .post(protect, authorize('receptionist', 'faculty', 'branch_admin', 'super_admin'), bulkMarkAttendance);
+  .post(protect, requirePermission(PERMISSIONS.ATTENDANCE_CREATE), bulkMarkAttendance);
 
 router.route('/student/:studentId/report')
-  .get(protect, getStudentAttendanceReport);
+  .get(protect, requirePermission(PERMISSIONS.ATTENDANCE_VIEW), getStudentAttendanceReport);
 
 router.route('/batch/:batchId/report')
-  .get(protect, getBatchAttendanceReport);
+  .get(protect, requirePermission(PERMISSIONS.ATTENDANCE_VIEW), getBatchAttendanceReport);
 
 router.route('/:id')
-  .get(protect, getAttendanceById)
-  .put(protect, authorize('receptionist', 'faculty', 'branch_admin', 'super_admin'), updateAttendance)
-  .delete(protect, authorize('branch_admin', 'super_admin'), deleteAttendance);
+  .get(protect, requirePermission(PERMISSIONS.ATTENDANCE_VIEW), getAttendanceById)
+  .put(protect, requirePermission(PERMISSIONS.ATTENDANCE_UPDATE), updateAttendance)
+  .delete(protect, requirePermission(PERMISSIONS.ATTENDANCE_DELETE), deleteAttendance);
 
 module.exports = router;

@@ -10,19 +10,20 @@ const {
   renewIDCard,
   generateIDCardPDF
 } = require('../controllers/idCard');
-const { protect, authorize } = require('../middleware/auth');
+const { protect, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS } = require('../config/permissions');
 
 router.route('/')
-  .post(protect, authorize('branch_admin', 'super_admin'), createIDCard)
-  .get(protect, getIDCards);
+  .post(protect, requirePermission(PERMISSIONS.IDCARDS_CREATE), createIDCard)
+  .get(protect, requirePermission(PERMISSIONS.IDCARDS_VIEW), getIDCards);
 
 router.route('/:id')
-  .get(protect, getIDCardById)
-  .put(protect, authorize('branch_admin', 'super_admin'), updateIDCard);
+  .get(protect, requirePermission(PERMISSIONS.IDCARDS_VIEW), getIDCardById)
+  .put(protect, requirePermission(PERMISSIONS.IDCARDS_UPDATE), updateIDCard);
 
-router.post('/bulk', protect, authorize('branch_admin', 'super_admin'), bulkGenerateIDCards);
-router.post('/:id/report-lost', protect, reportLostCard);
-router.post('/:id/renew', protect, authorize('branch_admin', 'super_admin'), renewIDCard);
-router.get('/:id/pdf', protect, generateIDCardPDF);
+router.post('/bulk', protect, requirePermission(PERMISSIONS.IDCARDS_CREATE), bulkGenerateIDCards);
+router.post('/:id/report-lost', protect, requirePermission(PERMISSIONS.IDCARDS_VIEW), reportLostCard);
+router.post('/:id/renew', protect, requirePermission(PERMISSIONS.IDCARDS_UPDATE), renewIDCard);
+router.get('/:id/pdf', protect, requirePermission(PERMISSIONS.IDCARDS_VIEW), generateIDCardPDF);
 
 module.exports = router;

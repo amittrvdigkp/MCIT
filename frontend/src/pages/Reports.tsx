@@ -3,13 +3,12 @@ import api from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 
 export default function Reports() {
   const [funnelData, setFunnelData] = useState<any>(null)
   const [feeData, setFeeData] = useState<any>(null)
   const [attendanceData, setAttendanceData] = useState<any>(null)
-  const [selectedReport, setSelectedReport] = useState<string>('overview')
+  const [selectedReport] = useState<string>('overview')
   const [loading, setLoading] = useState(true)
   const [dateRange, setDateRange] = useState({ start: '', end: '' })
 
@@ -43,7 +42,7 @@ export default function Reports() {
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">Reports & Analytics</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Reports & Analytics</h1>
         <div className="flex gap-2">
           <Input
             type="date"

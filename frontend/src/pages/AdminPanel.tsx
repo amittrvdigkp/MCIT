@@ -3,10 +3,150 @@ import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
+
+const PERMISSION_GROUPS = [
+  {
+    module: 'Dashboard',
+    permissions: [
+      { value: 'dashboard:view', label: 'View Dashboard' }
+    ]
+  },
+  {
+    module: 'Enquiries',
+    permissions: [
+      { value: 'enquiries:view', label: 'View' },
+      { value: 'enquiries:create', label: 'Create' },
+      { value: 'enquiries:update', label: 'Update' },
+      { value: 'enquiries:delete', label: 'Delete' }
+    ]
+  },
+  {
+    module: 'Courses',
+    permissions: [
+      { value: 'courses:view', label: 'View' },
+      { value: 'courses:create', label: 'Create' },
+      { value: 'courses:update', label: 'Update' },
+      { value: 'courses:delete', label: 'Delete' }
+    ]
+  },
+  {
+    module: 'Admissions',
+    permissions: [
+      { value: 'admissions:view', label: 'View' },
+      { value: 'admissions:create', label: 'Create' },
+      { value: 'admissions:update', label: 'Update' },
+      { value: 'admissions:delete', label: 'Delete' }
+    ]
+  },
+  {
+    module: 'Fees',
+    permissions: [
+      { value: 'fees:view', label: 'View' },
+      { value: 'fees:create', label: 'Create' },
+      { value: 'fees:update', label: 'Update' },
+      { value: 'fees:delete', label: 'Delete' }
+    ]
+  },
+  {
+    module: 'Stock',
+    permissions: [
+      { value: 'stock:view', label: 'View' },
+      { value: 'stock:create', label: 'Create' },
+      { value: 'stock:update', label: 'Update' },
+      { value: 'stock:delete', label: 'Delete' }
+    ]
+  },
+  {
+    module: 'Certificates',
+    permissions: [
+      { value: 'certificates:view', label: 'View' },
+      { value: 'certificates:create', label: 'Create' },
+      { value: 'certificates:update', label: 'Update' },
+      { value: 'certificates:delete', label: 'Delete' }
+    ]
+  },
+  {
+    module: 'ID Cards',
+    permissions: [
+      { value: 'idcards:view', label: 'View' },
+      { value: 'idcards:create', label: 'Create' },
+      { value: 'idcards:update', label: 'Update' },
+      { value: 'idcards:delete', label: 'Delete' }
+    ]
+  },
+  {
+    module: 'Attendance',
+    permissions: [
+      { value: 'attendance:view', label: 'View' },
+      { value: 'attendance:create', label: 'Create' },
+      { value: 'attendance:update', label: 'Update' },
+      { value: 'attendance:delete', label: 'Delete' }
+    ]
+  },
+  {
+    module: 'Batches',
+    permissions: [
+      { value: 'batches:view', label: 'View' },
+      { value: 'batches:create', label: 'Create' },
+      { value: 'batches:update', label: 'Update' },
+      { value: 'batches:delete', label: 'Delete' }
+    ]
+  },
+  {
+    module: 'Branches',
+    permissions: [
+      { value: 'branches:view', label: 'View' },
+      { value: 'branches:create', label: 'Create' },
+      { value: 'branches:update', label: 'Update' },
+      { value: 'branches:delete', label: 'Delete' }
+    ]
+  },
+  {
+    module: 'Faculty',
+    permissions: [
+      { value: 'faculty:view', label: 'View' },
+      { value: 'faculty:create', label: 'Create' },
+      { value: 'faculty:update', label: 'Update' },
+      { value: 'faculty:delete', label: 'Delete' }
+    ]
+  },
+  {
+    module: 'Reports',
+    permissions: [
+      { value: 'reports:view', label: 'View' },
+      { value: 'reports:generate', label: 'Generate' },
+      { value: 'reports:export', label: 'Export' }
+    ]
+  },
+  {
+    module: 'Tasks',
+    permissions: [
+      { value: 'tasks:view', label: 'View' },
+      { value: 'tasks:create', label: 'Create' },
+      { value: 'tasks:update', label: 'Update' },
+      { value: 'tasks:delete', label: 'Delete' }
+    ]
+  },
+  {
+    module: 'Admin',
+    permissions: [
+      { value: 'admin:view', label: 'View Admin' },
+      { value: 'admin:users:view', label: 'View Users' },
+      { value: 'admin:users:create', label: 'Create Users' },
+      { value: 'admin:users:update', label: 'Update Users' },
+      { value: 'admin:users:delete', label: 'Delete Users' },
+      { value: 'admin:settings:view', label: 'View Settings' },
+      { value: 'admin:settings:update', label: 'Update Settings' },
+      { value: 'admin:audit:view', label: 'View Audit Logs' },
+      { value: 'admin:announcements:create', label: 'Create Announcements' },
+      { value: 'admin:branches:create', label: 'Create Branches' }
+    ]
+  }
+]
 
 export default function AdminPanel() {
   const [users, setUsers] = useState<any[]>([])
@@ -22,7 +162,8 @@ export default function AdminPanel() {
     role: 'student',
     phone: '',
     branch: '',
-    isActive: true
+    isActive: true,
+    permissions: [] as string[]
   })
   const [filters, setFilters] = useState({
     search: '',
@@ -78,7 +219,8 @@ export default function AdminPanel() {
       role: 'student',
       phone: '',
       branch: '',
-      isActive: true
+      isActive: true,
+      permissions: []
     })
     setDialogOpen(true)
   }
@@ -92,7 +234,8 @@ export default function AdminPanel() {
       role: user.role,
       phone: user.phone,
       branch: user.branch?._id || '',
-      isActive: user.isActive
+      isActive: user.isActive,
+      permissions: user.permissions || []
     })
     setDialogOpen(true)
   }
@@ -116,7 +259,8 @@ export default function AdminPanel() {
         role: formData.role,
         phone: formData.phone,
         branch: formData.branch,
-        isActive: formData.isActive
+        isActive: formData.isActive,
+        permissions: formData.permissions
       }
       if (formData.password) {
         (payload as any).password = formData.password
@@ -144,7 +288,7 @@ export default function AdminPanel() {
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">Admin Panel</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Admin Panel</h1>
         <Button onClick={handleCreate}>
           <Plus className="h-4 w-4 mr-2" />
           Add User
@@ -250,67 +394,87 @@ export default function AdminPanel() {
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingUser ? 'Edit User' : 'Add User'}</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleSubmit}>
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="name">Name *</Label>
+        <DialogHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <DialogTitle>{editingUser ? 'Edit User' : 'Add New User'}</DialogTitle>
+              <DialogDescription>
+                {editingUser ? 'Update user details and permissions' : 'Create a new user account'}
+              </DialogDescription>
+            </div>
+            <DialogClose onClick={() => setDialogOpen(false)} />
+          </div>
+        </DialogHeader>
+        <DialogContent>
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Basic Information */}
+            <div>
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Basic Information</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Full Name *</Label>
                   <Input
                     id="name"
                     name="name"
                     value={formData.name}
                     onChange={handleInputChange}
+                    placeholder="Enter full name"
                     required
                   />
                 </div>
-                <div>
-                  <Label htmlFor="email">Email *</Label>
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email Address *</Label>
                   <Input
                     id="email"
                     name="email"
                     type="email"
                     value={formData.email}
                     onChange={handleInputChange}
+                    placeholder="user@example.com"
                     required
                   />
                 </div>
               </div>
-              <div>
-                <Label htmlFor="password">Password {!editingUser && '*'}</Label>
-                <Input
-                  id="password"
-                  name="password"
-                  type="password"
-                  value={formData.password}
-                  onChange={handleInputChange}
-                  required={!editingUser}
-                  placeholder={editingUser ? 'Leave blank to keep current' : ''}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="phone">Phone *</Label>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                <div className="space-y-2">
+                  <Label htmlFor="phone">Phone Number *</Label>
                   <Input
                     id="phone"
                     name="phone"
                     value={formData.phone}
                     onChange={handleInputChange}
+                    placeholder="+91 98765 43210"
                     required
                   />
                 </div>
-                <div>
-                  <Label htmlFor="role">Role *</Label>
+                <div className="space-y-2">
+                  <Label htmlFor="password">Password {!editingUser && '*'}</Label>
+                  <Input
+                    id="password"
+                    name="password"
+                    type="password"
+                    value={formData.password}
+                    onChange={handleInputChange}
+                    placeholder={editingUser ? 'Leave blank to keep current' : 'Minimum 6 characters'}
+                    required={!editingUser}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Role & Access */}
+            <div>
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Role & Access</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="role">User Role *</Label>
                   <select
                     id="role"
                     name="role"
                     value={formData.role}
                     onChange={handleInputChange}
                     required
-                    className="w-full px-3 py-2 border rounded-md"
+                    className="w-full"
                   >
                     <option value="super_admin">Super Admin</option>
                     <option value="branch_admin">Branch Admin</option>
@@ -320,23 +484,23 @@ export default function AdminPanel() {
                     <option value="student">Student</option>
                   </select>
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="branch">Branch</Label>
+                  <select
+                    id="branch"
+                    name="branch"
+                    value={formData.branch}
+                    onChange={handleInputChange}
+                    className="w-full"
+                  >
+                    <option value="">Select Branch</option>
+                    {branches.map((branch) => (
+                      <option key={branch._id} value={branch._id}>{branch.name}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
-              <div>
-                <Label htmlFor="branch">Branch</Label>
-                <select
-                  id="branch"
-                  name="branch"
-                  value={formData.branch}
-                  onChange={handleInputChange}
-                  className="w-full px-3 py-2 border rounded-md"
-                >
-                  <option value="">Select Branch</option>
-                  {branches.map((branch) => (
-                    <option key={branch._id} value={branch._id}>{branch.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-2 mt-4 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50">
                 <input
                   type="checkbox"
                   id="isActive"
@@ -345,15 +509,57 @@ export default function AdminPanel() {
                   onChange={handleInputChange}
                   className="w-4 h-4"
                 />
-                <Label htmlFor="isActive">Active</Label>
+                <Label htmlFor="isActive" className="cursor-pointer">Account is active</Label>
               </div>
             </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-              <Button type="submit">{editingUser ? 'Update' : 'Create'}</Button>
-            </DialogFooter>
+
+            {/* Custom Permissions */}
+            <div>
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Custom Permissions</h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">Additional permissions beyond role defaults</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-60 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-xl p-4 bg-gray-50/50 dark:bg-gray-800/30">
+                {PERMISSION_GROUPS.map((group) => (
+                  <div key={group.module} className="space-y-2">
+                    <h4 className="font-semibold text-xs text-gray-700 dark:text-gray-300 uppercase tracking-wide">{group.module}</h4>
+                    <div className="space-y-1.5">
+                      {group.permissions.map((perm) => (
+                        <label key={perm.value} className="flex items-center space-x-2 text-sm cursor-pointer hover:bg-white dark:hover:bg-gray-700/50 p-1.5 rounded-lg transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={formData.permissions.includes(perm.value)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setFormData({
+                                  ...formData,
+                                  permissions: [...formData.permissions, perm.value]
+                                })
+                              } else {
+                                setFormData({
+                                  ...formData,
+                                  permissions: formData.permissions.filter((p) => p !== perm.value)
+                                })
+                              }
+                            }}
+                            className="w-4 h-4"
+                          />
+                          <span className="text-gray-700 dark:text-gray-300">{perm.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </form>
         </DialogContent>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" onClick={handleSubmit}>
+            {editingUser ? 'Update User' : 'Create User'}
+          </Button>
+        </DialogFooter>
       </Dialog>
 
       <Card>

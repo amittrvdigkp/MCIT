@@ -8,6 +8,8 @@ import Courses from './pages/Courses'
 import Admissions from './pages/Admissions'
 import Fees from './pages/Fees'
 import Stock from './pages/Stock'
+import StockAllotment from './pages/StockAllotment'
+import MyAllotments from './pages/MyAllotments'
 import Certificates from './pages/Certificates'
 import IDCards from './pages/IDCards'
 import AdminPanel from './pages/AdminPanel'
@@ -33,6 +35,24 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
+function PermissionRoute({ children, permissions }: { children: React.ReactNode; permissions: string[] }) {
+  const { user, loading, hasAnyPermission } = useAuth()
+
+  if (loading) {
+    return <div className="flex items-center justify-center min-h-screen">Loading...</div>
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />
+  }
+
+  if (!hasAnyPermission(permissions)) {
+    return <Navigate to="/" replace />
+  }
+
+  return <>{children}</>
+}
+
 function App() {
   return (
     <AuthProvider>
@@ -45,20 +65,22 @@ function App() {
             </ProtectedRoute>
           }>
             <Route index element={<Dashboard />} />
-            <Route path="enquiries" element={<Enquiries />} />
-            <Route path="courses" element={<Courses />} />
-            <Route path="admissions" element={<Admissions />} />
-            <Route path="fees" element={<Fees />} />
-            <Route path="stock" element={<Stock />} />
-            <Route path="certificates" element={<Certificates />} />
-            <Route path="idcards" element={<IDCards />} />
-            <Route path="admin" element={<AdminPanel />} />
-            <Route path="reports" element={<Reports />} />
-            <Route path="tasks" element={<Tasks />} />
-            <Route path="batches" element={<Batches />} />
-            <Route path="branches" element={<Branches />} />
-            <Route path="faculty" element={<Faculty />} />
-            <Route path="attendance" element={<Attendance />} />
+            <Route path="enquiries" element={<PermissionRoute permissions={['enquiries:view']}><Enquiries /></PermissionRoute>} />
+            <Route path="courses" element={<PermissionRoute permissions={['courses:view']}><Courses /></PermissionRoute>} />
+            <Route path="admissions" element={<PermissionRoute permissions={['admissions:view']}><Admissions /></PermissionRoute>} />
+            <Route path="fees" element={<PermissionRoute permissions={['fees:view']}><Fees /></PermissionRoute>} />
+            <Route path="stock" element={<PermissionRoute permissions={['stock:view']}><Stock /></PermissionRoute>} />
+            <Route path="stock-allotment" element={<PermissionRoute permissions={['stock:view']}><StockAllotment /></PermissionRoute>} />
+            <Route path="my-allotments" element={<MyAllotments />} />
+            <Route path="certificates" element={<PermissionRoute permissions={['certificates:view']}><Certificates /></PermissionRoute>} />
+            <Route path="idcards" element={<PermissionRoute permissions={['idcards:view']}><IDCards /></PermissionRoute>} />
+            <Route path="admin" element={<PermissionRoute permissions={['admin:view']}><AdminPanel /></PermissionRoute>} />
+            <Route path="reports" element={<PermissionRoute permissions={['reports:view']}><Reports /></PermissionRoute>} />
+            <Route path="tasks" element={<PermissionRoute permissions={['tasks:view']}><Tasks /></PermissionRoute>} />
+            <Route path="batches" element={<PermissionRoute permissions={['batches:view']}><Batches /></PermissionRoute>} />
+            <Route path="branches" element={<PermissionRoute permissions={['branches:view']}><Branches /></PermissionRoute>} />
+            <Route path="faculty" element={<PermissionRoute permissions={['faculty:view']}><Faculty /></PermissionRoute>} />
+            <Route path="attendance" element={<PermissionRoute permissions={['attendance:view']}><Attendance /></PermissionRoute>} />
           </Route>
         </Routes>
         <Toaster />

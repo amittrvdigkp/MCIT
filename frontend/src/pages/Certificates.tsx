@@ -3,11 +3,38 @@ import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Plus, Pencil, Trash2, Eye, Printer } from 'lucide-react'
 import { toast } from 'sonner'
+import { TableToolbar } from '@/components/ui/table-toolbar'
+import { Pagination } from '@/components/ui/pagination'
+import { useTableState } from '@/hooks/useTableState'
+
+const CERT_FILTERS = [
+  {
+    key: 'status',
+    label: 'Status',
+    options: [
+      { value: 'issued', label: 'Issued' },
+      { value: 'pending', label: 'Pending' },
+      { value: 'revoked', label: 'Revoked' },
+    ],
+  },
+]
+
+const MARKSHEET_FILTERS = [
+  {
+    key: 'status',
+    label: 'Status',
+    options: [
+      { value: 'issued', label: 'Issued' },
+      { value: 'pending', label: 'Pending' },
+      { value: 'revoked', label: 'Revoked' },
+    ],
+  },
+]
 
 export default function Certificates() {
   const [certificates, setCertificates] = useState<any[]>([])
@@ -323,12 +350,30 @@ export default function Certificates() {
     setFormData({ ...formData, [e.target.name]: e.target.value })
   }
 
+  const certTable = useTableState(certificates, {
+    pageSize: 10,
+    filters: CERT_FILTERS,
+    searchFn: (item, q) =>
+      [item.certificateNumber, item.student?.name, item.course?.name, item.grade]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q)),
+  })
+
+  const marksheetTable = useTableState(marksheets, {
+    pageSize: 10,
+    filters: MARKSHEET_FILTERS,
+    searchFn: (item, q) =>
+      [item.marksheetNumber, item.student?.name, item.course?.name, item.overallGrade]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q)),
+  })
+
   if (loading) return <div>Loading...</div>
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">Certificates & Marksheets</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Certificates & Marksheets</h1>
         <div className="flex gap-2">
           <Button variant="outline" onClick={handleCreateMarksheet}>
             <Plus className="h-4 w-4 mr-2" />
@@ -395,7 +440,18 @@ export default function Certificates() {
         <CardHeader>
           <CardTitle>Issued Certificates</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <TableToolbar
+            search={certTable.search}
+            onSearchChange={certTable.setSearch}
+            searchPlaceholder="Search by certificate no, student or course..."
+            filters={CERT_FILTERS}
+            filterValues={certTable.filterValues}
+            onFilterChange={certTable.setFilter}
+            onReset={certTable.resetFilters}
+            hasActiveFilters={certTable.hasActiveFilters}
+            total={certTable.total}
+          />
           <Table>
             <TableHeader>
               <TableRow>
@@ -409,7 +465,14 @@ export default function Certificates() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {certificates.map((cert) => (
+              {certTable.paginated.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center py-8 text-gray-500">
+                    No certificates found
+                  </TableCell>
+                </TableRow>
+              ) : (
+                certTable.paginated.map((cert) => (
                 <TableRow key={cert._id}>
                   <TableCell>{cert.certificateNumber}</TableCell>
                   <TableCell>{cert.student?.name}</TableCell>
@@ -434,9 +497,17 @@ export default function Certificates() {
                     </div>
                   </TableCell>
                 </TableRow>
-              ))}
+                ))
+              )}
             </TableBody>
           </Table>
+          <Pagination
+            page={certTable.page}
+            totalPages={certTable.totalPages}
+            total={certTable.total}
+            pageSize={certTable.pageSize}
+            onPageChange={certTable.setPage}
+          />
         </CardContent>
       </Card>
 
@@ -444,7 +515,18 @@ export default function Certificates() {
         <CardHeader>
           <CardTitle>Issued Marksheets</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <TableToolbar
+            search={marksheetTable.search}
+            onSearchChange={marksheetTable.setSearch}
+            searchPlaceholder="Search by marksheet no, student or course..."
+            filters={MARKSHEET_FILTERS}
+            filterValues={marksheetTable.filterValues}
+            onFilterChange={marksheetTable.setFilter}
+            onReset={marksheetTable.resetFilters}
+            hasActiveFilters={marksheetTable.hasActiveFilters}
+            total={marksheetTable.total}
+          />
           <Table>
             <TableHeader>
               <TableRow>
@@ -459,7 +541,14 @@ export default function Certificates() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {marksheets.map((marksheet) => (
+              {marksheetTable.paginated.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center py-8 text-gray-500">
+                    No marksheets found
+                  </TableCell>
+                </TableRow>
+              ) : (
+                marksheetTable.paginated.map((marksheet) => (
                 <TableRow key={marksheet._id}>
                   <TableCell>{marksheet.marksheetNumber}</TableCell>
                   <TableCell>{marksheet.student?.name}</TableCell>
@@ -506,18 +595,34 @@ export default function Certificates() {
                     </div>
                   </TableCell>
                 </TableRow>
-              ))}
+                ))
+              )}
             </TableBody>
           </Table>
+          <Pagination
+            page={marksheetTable.page}
+            totalPages={marksheetTable.totalPages}
+            total={marksheetTable.total}
+            pageSize={marksheetTable.pageSize}
+            onPageChange={marksheetTable.setPage}
+          />
         </CardContent>
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingCertificate ? 'Edit Certificate' : 'Issue Certificate'}</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleSubmit}>
+        <DialogHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <DialogTitle>{editingCertificate ? 'Edit Certificate' : 'Issue Certificate'}</DialogTitle>
+              <DialogDescription>
+                {editingCertificate ? 'Update certificate details' : 'Generate a new student certificate'}
+              </DialogDescription>
+            </div>
+            <DialogClose onClick={() => setDialogOpen(false)} />
+          </div>
+        </DialogHeader>
+        <DialogContent>
+          <form id="certificate-form" onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-4">
               <div>
                 <Label htmlFor="student">Student *</Label>
@@ -639,20 +744,28 @@ export default function Certificates() {
                 </select>
               </div>
             </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-              <Button type="submit">{editingCertificate ? 'Update' : 'Issue'}</Button>
-            </DialogFooter>
           </form>
         </DialogContent>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+          <Button type="submit" form="certificate-form">{editingCertificate ? 'Update' : 'Issue'}</Button>
+        </DialogFooter>
       </Dialog>
 
       <Dialog open={marksheetDialogOpen} onOpenChange={setMarksheetDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingMarksheet ? 'Edit Marksheet' : 'Create Marksheet'}</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleMarksheetSubmit}>
+        <DialogHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <DialogTitle>{editingMarksheet ? 'Edit Marksheet' : 'Create Marksheet'}</DialogTitle>
+              <DialogDescription>
+                {editingMarksheet ? 'Update marksheet details' : 'Generate a new student marksheet'}
+              </DialogDescription>
+            </div>
+            <DialogClose onClick={() => setMarksheetDialogOpen(false)} />
+          </div>
+        </DialogHeader>
+        <DialogContent>
+          <form id="marksheet-form" onSubmit={handleMarksheetSubmit} className="space-y-4">
             <div className="space-y-4">
               <div>
                 <Label htmlFor="marksheetStudent">Student *</Label>
@@ -764,12 +877,12 @@ export default function Certificates() {
                 </select>
               </div>
             </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setMarksheetDialogOpen(false)}>Cancel</Button>
-              <Button type="submit">{editingMarksheet ? 'Update' : 'Create'}</Button>
-            </DialogFooter>
           </form>
         </DialogContent>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => setMarksheetDialogOpen(false)}>Cancel</Button>
+          <Button type="submit" form="marksheet-form">{editingMarksheet ? 'Update' : 'Create'}</Button>
+        </DialogFooter>
       </Dialog>
     </div>
   )

@@ -18,6 +18,8 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>
   logout: () => void
   isAuthenticated: boolean
+  hasPermission: (permission: string) => boolean
+  hasAnyPermission: (permissions: string[]) => boolean
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -27,7 +29,7 @@ const SESSION_TIMEOUT = 10 * 60 * 1000 // 10 minutes in milliseconds
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
-  const timeoutRef = useRef<number | null>(null)
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const resetTimeout = () => {
     if (timeoutRef.current) {
@@ -96,6 +98,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     window.location.href = '/login'
   }
 
+  const hasPermission = (permission: string): boolean => {
+    if (!user?.permissions) return false
+    return user.permissions.includes(permission)
+  }
+
+  const hasAnyPermission = (permissions: string[]): boolean => {
+    if (!user?.permissions) return false
+    return permissions.some((permission) => user.permissions!.includes(permission))
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -104,6 +116,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         logout,
         isAuthenticated: !!user,
+        hasPermission,
+        hasAnyPermission,
       }}
     >
       {children}

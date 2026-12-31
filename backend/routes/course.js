@@ -12,23 +12,24 @@ const {
   updateBatch,
   deleteBatch
 } = require('../controllers/course');
-const { protect, authorize } = require('../middleware/auth');
+const { protect, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS } = require('../config/permissions');
 
 router.route('/')
-  .post(protect, authorize('branch_admin', 'super_admin'), createCourse)
-  .get(protect, getCourses);
+  .post(protect, requirePermission(PERMISSIONS.COURSES_CREATE), createCourse)
+  .get(protect, requirePermission(PERMISSIONS.COURSES_VIEW), getCourses);
 
 router.route('/:id')
-  .get(protect, getCourseById)
-  .put(protect, authorize('branch_admin', 'super_admin'), updateCourse)
-  .delete(protect, authorize('super_admin'), deleteCourse);
+  .get(protect, requirePermission(PERMISSIONS.COURSES_VIEW), getCourseById)
+  .put(protect, requirePermission(PERMISSIONS.COURSES_UPDATE), updateCourse)
+  .delete(protect, requirePermission(PERMISSIONS.COURSES_DELETE), deleteCourse);
 
-router.post('/:id/batches', protect, authorize('branch_admin', 'super_admin'), createBatch);
-router.get('/:id/batches', protect, getBatches);
+router.post('/:id/batches', protect, requirePermission(PERMISSIONS.BATCHES_CREATE), createBatch);
+router.get('/:id/batches', protect, requirePermission(PERMISSIONS.BATCHES_VIEW), getBatches);
 
 router.route('/batches/:batchId')
-  .get(protect, getBatchById)
-  .put(protect, authorize('branch_admin', 'super_admin'), updateBatch)
-  .delete(protect, authorize('branch_admin', 'super_admin'), deleteBatch);
+  .get(protect, requirePermission(PERMISSIONS.BATCHES_VIEW), getBatchById)
+  .put(protect, requirePermission(PERMISSIONS.BATCHES_UPDATE), updateBatch)
+  .delete(protect, requirePermission(PERMISSIONS.BATCHES_DELETE), deleteBatch);
 
 module.exports = router;

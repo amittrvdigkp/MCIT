@@ -3,6 +3,7 @@ const Branch = require('../models/Branch');
 const AuditLog = require('../models/AuditLog');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const { getPermissionsForRole } = require('../config/permissions');
 
 // Generate Token
 const generateToken = (id) => {
@@ -50,6 +51,9 @@ const register = async (req, res) => {
       userAgent: req.get('user-agent')
     });
 
+    const rolePermissions = getPermissionsForRole(user.role);
+    const effectivePermissions = [...new Set([...rolePermissions, ...(user.permissions || [])])];
+
     res.status(201).json({
       success: true,
       token: generateToken(user._id),
@@ -58,7 +62,8 @@ const register = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
-        phone: user.phone
+        phone: user.phone,
+        permissions: effectivePermissions
       }
     });
   } catch (error) {
@@ -110,6 +115,9 @@ const login = async (req, res) => {
       userAgent: req.get('user-agent')
     });
 
+    const rolePermissions = getPermissionsForRole(user.role);
+    const effectivePermissions = [...new Set([...rolePermissions, ...(user.permissions || [])])];
+
     res.json({
       success: true,
       token: generateToken(user._id),
@@ -120,7 +128,8 @@ const login = async (req, res) => {
         role: user.role,
         phone: user.phone,
         avatar: user.avatar,
-        branch: user.branch
+        branch: user.branch,
+        permissions: effectivePermissions
       }
     });
   } catch (error) {
@@ -134,7 +143,9 @@ const login = async (req, res) => {
 const getMe = async (req, res) => {
   try {
     const user = await User.findById(req.user.id).populate('branch', 'name code');
-    
+    const rolePermissions = getPermissionsForRole(user.role);
+    const effectivePermissions = [...new Set([...rolePermissions, ...(user.permissions || [])])];
+
     res.json({
       success: true,
       user: {
@@ -145,7 +156,7 @@ const getMe = async (req, res) => {
         phone: user.phone,
         avatar: user.avatar,
         branch: user.branch,
-        permissions: user.permissions
+        permissions: effectivePermissions
       }
     });
   } catch (error) {

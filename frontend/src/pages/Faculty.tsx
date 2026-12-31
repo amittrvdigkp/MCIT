@@ -3,11 +3,14 @@ import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { TableToolbar } from '@/components/ui/table-toolbar'
+import { Pagination } from '@/components/ui/pagination'
+import { useTableState } from '@/hooks/useTableState'
 
 export default function Faculty() {
   const [faculty, setFaculty] = useState<any[]>([])
@@ -147,12 +150,39 @@ export default function Faculty() {
     setFormData({ ...formData, [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value })
   }
 
+  const facultyFilters = [
+    {
+      key: 'branchFilter',
+      label: 'Branch',
+      options: branches.map((b) => ({ value: b._id, label: b.name })),
+      getValue: (item: any) => item.branch?._id || item.branch || '',
+    },
+    {
+      key: 'isActive',
+      label: 'Status',
+      options: [
+        { value: 'true', label: 'Active' },
+        { value: 'false', label: 'Inactive' },
+      ],
+      getValue: (item: any) => String(item.isActive),
+    },
+  ]
+
+  const table = useTableState(faculty, {
+    pageSize: 10,
+    filters: facultyFilters,
+    searchFn: (item, q) =>
+      [item.name, item.email, item.phone, item.qualification, item.specialization, item.branch?.name]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q)),
+  })
+
   if (loading) return <div>Loading...</div>
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">Faculty</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Faculty</h1>
         <Button onClick={handleCreate}>
           <Plus className="h-4 w-4 mr-2" />
           New Faculty
@@ -163,7 +193,18 @@ export default function Faculty() {
         <CardHeader>
           <CardTitle>All Faculty</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <TableToolbar
+            search={table.search}
+            onSearchChange={table.setSearch}
+            searchPlaceholder="Search by name, email, phone or specialization..."
+            filters={facultyFilters}
+            filterValues={table.filterValues}
+            onFilterChange={table.setFilter}
+            onReset={table.resetFilters}
+            hasActiveFilters={table.hasActiveFilters}
+            total={table.total}
+          />
           <Table>
             <TableHeader>
               <TableRow>
@@ -179,7 +220,14 @@ export default function Faculty() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {faculty.map((facultyMember) => (
+              {table.paginated.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-8 text-gray-500">
+                    No faculty found
+                  </TableCell>
+                </TableRow>
+              ) : (
+                table.paginated.map((facultyMember) => (
                 <TableRow key={facultyMember._id}>
                   <TableCell>{facultyMember.name}</TableCell>
                   <TableCell>{facultyMember.email}</TableCell>
@@ -200,18 +248,34 @@ export default function Faculty() {
                     </div>
                   </TableCell>
                 </TableRow>
-              ))}
+                ))
+              )}
             </TableBody>
           </Table>
+          <Pagination
+            page={table.page}
+            totalPages={table.totalPages}
+            total={table.total}
+            pageSize={table.pageSize}
+            onPageChange={table.setPage}
+          />
         </CardContent>
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingFaculty ? 'Edit Faculty' : 'New Faculty'}</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleSubmit}>
+        <DialogHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <DialogTitle>{editingFaculty ? 'Edit Faculty' : 'New Faculty'}</DialogTitle>
+              <DialogDescription>
+                {editingFaculty ? 'Update faculty member details' : 'Add a new faculty member'}
+              </DialogDescription>
+            </div>
+            <DialogClose onClick={() => setDialogOpen(false)} />
+          </div>
+        </DialogHeader>
+        <DialogContent>
+          <form id="faculty-form" onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -342,12 +406,12 @@ export default function Faculty() {
                 <Label htmlFor="isActive">Active</Label>
               </div>
             </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-              <Button type="submit">{editingFaculty ? 'Update' : 'Create'}</Button>
-            </DialogFooter>
           </form>
         </DialogContent>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+          <Button type="submit" form="faculty-form">{editingFaculty ? 'Update' : 'Create'}</Button>
+        </DialogFooter>
       </Dialog>
     </div>
   )

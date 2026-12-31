@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react'
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react'
 import api from '@/lib/api'
 
 interface User {
@@ -22,30 +22,74 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
+const SESSION_TIMEOUT = 10 * 60 * 1000 // 10 minutes in milliseconds
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
+  const timeoutRef = useRef<number | null>(null)
+
+  const resetTimeout = () => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+    }
+    timeoutRef.current = setTimeout(() => {
+      logout()
+    }, SESSION_TIMEOUT)
+  }
 
   useEffect(() => {
     const token = localStorage.getItem('token')
     const storedUser = localStorage.getItem('user')
-    
+
     if (token && storedUser) {
-      setUser(JSON.parse(storedUser))
+      try {
+        setUser(JSON.parse(storedUser))
+        resetTimeout()
+      } catch (error) {
+        console.error('Error parsing stored user:', error)
+        localStorage.removeItem('token')
+        localStorage.removeItem('user')
+      }
     }
     setLoading(false)
-  }, [])
+
+    // Add event listeners for user activity
+    const events = ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart', 'click']
+    const handleActivity = () => {
+      if (user) {
+        resetTimeout()
+      }
+    }
+
+    events.forEach(event => {
+      window.addEventListener(event, handleActivity)
+    })
+
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current)
+      }
+      events.forEach(event => {
+        window.removeEventListener(event, handleActivity)
+      })
+    }
+  }, [user])
 
   const login = async (email: string, password: string) => {
     const response = await api.post('/auth/login', { email, password })
     const { token, user: userData } = response.data
-    
+
     localStorage.setItem('token', token)
     localStorage.setItem('user', JSON.stringify(userData))
     setUser(userData)
+    resetTimeout()
   }
 
   const logout = () => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+    }
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     setUser(null)

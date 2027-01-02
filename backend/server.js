@@ -23,7 +23,16 @@ const attendanceRoutes = require('./routes/attendance');
 const app = express();
 
 // Middleware
-app.use(cors());
+const allowedOrigins = (process.env.FRONTEND_URL || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+app.use(cors({
+  origin: process.env.NODE_ENV === 'production'
+    ? (allowedOrigins.length ? allowedOrigins : false)
+    : true
+}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
